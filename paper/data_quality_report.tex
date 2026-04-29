@@ -1,0 +1,192 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[croatian]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.0cm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{textcomp}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\title{TASK 1 -- Analiza kvalitete podataka}
+\author{Nikolina Glavota}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+
+\section{Uvod}
+
+Ovaj izvještaj prikazuje odrađenu sistematsku procjenu kvalitete senzorskih time-series podataka iz datoteke
+\texttt{healthchain\_sensor\_data.parquet}. 
+
+Cilj je analizirati:
+
+strukturu podataka, prisutnost nedostajućih i neispravnih vrijednosti, udio duplikata,
+kronološki red i integritet vremena te eventualne senzorske anomalije.
+
+
+\section{Osnovne statistike}
+
+\begin{table}[H]
+\centering
+\input{../outputs/data_quality_report/tables/latex/basic_info.tex}
+\caption{Osnovne statistike iz dataset-a}
+\end{table}
+
+\begin{table}[H]
+\centering
+\input{../outputs/data_quality_report/tables/latex/sensor_distribution.tex}
+\caption{Raspodjela zapisa po senzorima}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\input{../outputs/data_quality_report/tables/latex/dtypes.tex}
+\caption{Tipovi podataka}
+\end{table}
+
+
+Iz danih tablica vidljivo je:
+
+Vremenski stupac je parsiran kao \texttt{datetime}, a senzorske komponente su numeričke.
+Raspodjela zapisa po senzorima je neravnomjerna, pri čemu senzor \texttt{FFEC838A6903} čini 76.03\% 
+svih zapisa.
+
+
+\section{Nedostajuće i "invalid" vrijednosti}
+
+Dataset dokumentacija navodi da nema nedostajućih vrijednosti, a dodatnom provjerom sam također to uvidjela.  
+
+\begin{table}[H]
+\centering
+\input{../outputs/data_quality_report/tables/latex/invalid_values.tex}
+\caption{Out-of-range vrijednosti prema data dictionary rasponima}
+\end{table}
+
+Možemo uočiti da je samo mali udio vrijednosti izvan očekivanih raspona.
+
+Najveći udio invalid vrijednosti zabilježen je za MagnY (5.51 \%), što može biti povezano s 
+interferencijama ili kalibracijom.
+
+
+\section{Duplikati i jedinstvenost}
+
+\begin{table}[H]
+\centering
+\input{../outputs/data_quality_report/tables/latex/duplicate_summary.tex}
+\caption{Ukupan broj i postotak duplikata}
+\end{table}
+
+Dokumentacija navodi \textasciitilde 93\% duplicate timestamps, što je i potvrđeno analizom.
+
+
+\section{Kronološki red i integritet vremena}
+
+Provjerom sortiranja po \texttt{datetime} unutar svakog senzora utvrđeno je \textbf{506 zapisa} van kronološkog reda.
+
+Sortiranjem dataset-a po kombinaciji stupaca \texttt{sensor\_id}, \texttt{datetime} i \texttt{timestamp\_ms}
+nije zabilježen nijedan negativni vremenski pomak unutar senzora. 
+
+\subsection{Analiza sampling intervala}
+
+Analiza sampling intervala pokazuje prosječnu vrijednost od 18.79 ms, što odgovara frekvenciji uzorkovanja od približno 53 Hz. 
+Standardna devijacija (jitter) iznosi 4.27 ms, što ukazuje na umjerena odstupanja od idealnog intervala. 
+Nisu uočene rupe u snimanju veće od 1 s. 
+
+\begin{table}[H]
+\centering
+\input{../outputs/data_quality_report/tables/latex/sampling_stats_per_sensor.tex}
+\caption{Sažetak sampling intervala po senzoru (ms)}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{../outputs/data_quality_report/figures/sampling_interval_hist.png}
+\caption{Distribucija vremenskih intervala (diff timestamp)}
+\end{figure}
+
+Najčešća vrijednost \textasciitilde 19 ms.
+
+\textbf{Preporuka:} Budući da \textasciitilde 93\% zapisa dijeli istu vremensku oznaku 
+(isti \texttt{sensor\_id + datetime + timestamp\_ms}), 
+preporučuje se agregacija zapisa po vremenskom ključu primjenom aritmetičke sredine (\textit{mean}). 
+Time se smanjuje broj dupliciranih zapisa uz očuvanje vremenske strukture podataka.
+
+Ostale strategije (dodavanje row\_id, izbor "last write wins" ili zadržavanje svih zapisa kao paralelnih mjerenja) 
+nisu primarno prikladne za Task 2 jer:
+\begin{itemize}
+    \item dodavanje row\_id ne rješava problem višestrukih očitanja unutar istog vremenskog trenutka,
+    \item izbor "last write wins" može proizvoljno odbaciti informaciju bez statističkog opravdanja,
+    \item zadržavanje svih zapisa povećava redundanciju i otežava daljnju obradu podataka.
+\end{itemize}
+
+
+
+\section{Magnitude signala i kvalitativne napomene}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{../outputs/data_quality_report/figures/magnitude_histogram.png}
+\caption{Histogram magnitude (Acc vs Gyro)}
+\end{subfigure}
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{../outputs/data_quality_report/figures/magnitude_boxplot_per_sensor.png}
+\caption{Boxplot magnitude po senzoru}
+\end{subfigure}
+\caption{Analiza magnitude signala po senzorima}
+\end{figure}
+
+Analizom sam potvrdila:
+\begin{itemize}
+    \item Neravnomjerna distribucija po senzorima - \textbf{Dominant sensor: FFEC838A6903, share: 76.03\%},
+    \item Anomalije kalibracije magnetometra za senzor \texttt{14B05B22F4B4} - raspon (46.996, 257.431), dok je očekivani raspon
+    Zemljinog polja \textasciitilde 20–100 \textmu T,
+    \item Mogući bias u GyroY tijekom mirovanja - \textbf{GyroY bias: 1.21}.
+\end{itemize}
+
+\textbf{Napomena}
+U mirovanju i uz pretpostavku da je $Y$ os približno poravnata s gravitacijom, 
+očekuje se $AccY \approx -9.81\,\mathrm{m/s^2}$, dok su $AccX$ i $AccZ$ približno $0\,\mathrm{m/s^2}$. 
+Ovaj kriterij korišten je za identifikaciju \textit{stationary} segmenata.
+    
+
+
+
+\section{Data Quality Findings}
+
+\begin{itemize}
+    \item Vrlo visok udio duplikata (\textasciitilde 93\%),
+    \item Stabilna frekvencija uzorkovanja (\textasciitilde 52 Hz) s umjerenim jitterom (\textasciitilde 4 ms),
+    \item Odsutnost nedostajućih vrijednosti,
+    \item Bias u GyroY tijekom mirovanja i anomalije kalibracije magnetometra za senzor \texttt{14B05B22F4B4},
+\end{itemize}
+
+
+\section{Preporuke za Task 2}
+
+\begin{itemize}
+    \item Sortiranje,
+    \item Agregacija duplikata po ključu (\textit{mean}),
+    \item Normalizacija po senzoru (StandardScaler per sensor).
+\end{itemize}
+
+
+\section{Zaključak}
+
+Dataset je prikladan za daljnju obradu i modeliranje nakon provođenja preprocessing-a. 
+Sve ključne kvalitativne i kvantitativne napomene su dokumentirane, što omogućuje pouzdanu daljnju 
+obradu u Task-u 2.
+\end{document}

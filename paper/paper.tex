@@ -1,0 +1,366 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[croatian]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.0cm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{textcomp}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\title{Analiza kvalitete podataka i klasifikacija aktivnosti}
+\author{Nikolina Glavota}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Ovaj rad analizira senzorske podatke prikupljene u okviru projekta HealthChain~\cite{healthchain2026} s 
+ciljem klasifikacije fizičke aktivnosti pacijenata (mirovanje i kretanje). Proces uključuje provjeru 
+kvalitete podataka, obradu vremenskih serija, ekstrakciju značajki te treniranje klasifikacijskog modela. 
+Korišten je model logističke regresije koji postiže točnost od 95.4\% na testnom skupu podataka. Rad 
+također analizira ograničenja dataset-a, uključujući nedostatak stvarnih oznaka aktivnosti i 
+potencijalne probleme s kalibracijom senzora.
+\end{abstract}
+
+\section{Uvod}
+Senzorski monitoring postaje ključan dio modernih sustava digitalnog zdravstva. Nosivi senzori omogućuju 
+kontinuirano prikupljanje podataka o kretanju pacijenata te pružaju mogućnost analize fizičke aktivnosti 
+i detekcije anomalija~\cite{tseng2023har, tahir2025har, feng2026imu}.  
+U bolničkim okruženjima takvi sustavi mogu pomoći u:
+\begin{itemize}
+    \item praćenju mobilnosti pacijenata,
+    \item detekciji abnormalnih obrazaca kretanja,
+    \item procjeni oporavka nakon operacija.
+\end{itemize}
+
+Kroz projekt HealthChain prikupljani su senzorski podaci pomoću nosivih uređaja koji sadrže više
+vrsta inercijskih senzora, uključujući akcelerometar, žiroskop i magnetometar. Ovi senzori
+omogućuju kontinuirano bilježenje kretanja i orijentacije tijela kroz mjerenje ubrzanja,
+kutne brzine i promjena u magnetskom polju. Takvi podaci predstavljaju vrijedan izvor 
+informacija za analizu fizičke aktivnosti pacijenata i identifikaciju obrazaca kretanja u stvarnom 
+okruženju.
+
+Cilj ovog rada je razviti cjeloviti pipeline za obradu senzorskih podataka, koji uključuje analizu
+kvalitete podataka, obradu vremenskih serija, segmentaciju podataka u vremenske prozore te
+ekstrakciju relevantnih značajki iz senzorskih signala. Na temelju dobivenih značajki trenira se
+model strojnog učenja za klasifikaciju razine fizičke aktivnosti. Fokus rada je na razlikovanju
+stanja mirovanja i kretanja.
+
+\section{Podaci}
+Dataset sadrži senzorska mjerenja prikupljena iz više uređaja. Ukupno:
+\begin{itemize}
+    \item 183736 zapisa, 14 atributa,
+    \item nakon uklanjanja duplikata i agregacije: 13304 zapisa, 13 atributa,
+    \item sampling frekvencija senzora: \textasciitilde52 Hz.
+\end{itemize}
+
+\subsection{O dataset-u}
+Polja uključuju:
+\begin{itemize}
+    \item sensor\_id, datetime, date, hour, timestamp\_ms,
+    \item Akcelerometar: AccX, AccY, AccZ,
+    \item Žiroskop: GyroX, GyroY, GyroZ,
+    \item Magnetometar: MagnX, MagnY, MagnZ.
+\end{itemize}
+
+\subsection{Ograničenja podataka}
+\begin{itemize}
+    \item duplikati timestamp-ova,
+    \item mogući bias senzora,
+    \item nedostatak stvarnih oznaka aktivnosti,
+    \item potencijalni problemi kalibracije magnetometra u bolničkom okruženju.
+\end{itemize}
+
+\subsection{Osnovne statistike}
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+sensor\_id & share & share\_pct \\
+\midrule
+FFEC838A6903 & 0.76 & 76.03 \\
+D7DF2CD97604 & 0.19 & 18.80 \\
+14B05B22F4B4 & 0.05 & 5.17 \\
+\bottomrule
+\end{tabular}
+\caption{Distribucija zapisa po senzoru}
+\end{table}
+
+\section{Metodologija}
+\subsection{Data quality pipeline (Task 1)}
+\begin{itemize}
+    \item detekcija nedostajućih i "invalid" vrijednosti,
+    \item detekcija duplikata - dokumentacija navodi \textasciitilde 93\% duplicate timestamps, što je i potvrđeno analizom
+    \item kronološki red i integritet vremena
+    \item analiza specifičnih kvalitativnih napomena iz dokumentacije
+    \item vizualizacije
+\end{itemize}
+
+\subsection{Magnitude signala i kvalitativne napomene}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/magnitude_histogram.png}
+\caption{Histogram magnitude (Acc vs Gyro)}
+\end{subfigure}
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/magnitude_boxplot_per_sensor.png}
+\caption{Boxplot magnitude po senzoru}
+\end{subfigure}
+\caption{Analiza magnitude signala po senzorima}
+\end{figure}
+
+Obavljenom analizom je potvrđeno:
+\begin{itemize}
+    \item Neravnomjerna distribucija po senzorima - \textbf{Dominant sensor: FFEC838A6903, share: 76.03\%},
+    \item Anomalije kalibracije magnetometra za senzor \texttt{14B05B22F4B4} - raspon (46.996, 257.431), dok je očekivani raspon
+    Zemljinog polja \textasciitilde 20–100 \textmu T,
+    \item Mogući bias u GyroY tijekom mirovanja - \textbf{GyroY bias: 1.21}.
+\end{itemize}
+
+
+Duplikati timestamp-ova riješeni su agregacijom zapisa korištenjem srednje vrijednosti
+senzorskih mjerenja za zapise koji imaju isti \textit{sensor\_id}, \textit{datetime} i
+\textit{timestamp\_ms}. 
+
+\subsection{Preprocessing i windowing}
+
+Nakon čišćenja podataka, senzorski signali segmentirani su metodom kliznog prozora
+(sliding window). Segmentacija je provedena odvojeno za svaki senzor (\textit{sensor\_id})
+kako bi se očuvala vremenska konzistentnost mjerenja.
+
+Veličina prozora postavljena je na 52 uzorka, što odgovara približno jednoj sekundi
+senzorskog signala s obzirom na frekvenciju uzorkovanja od oko 52 Hz.
+Korišten je preklapajući prozor s 50\% preklapanja, što rezultira pomakom od 26 uzoraka
+između uzastopnih prozora.
+
+Primjenom ove metode kontinuirana vremenska serija podataka podijeljena je u manje
+segmente fiksne duljine. Svaki segment predstavlja jednu instancu za ekstrakciju značajki
+i daljnju analizu aktivnosti. Ukupno je generirano 507 vremenskih prozora.
+
+Za svaki vremenski prozor izračunate su statističke i frekvencijske značajke koje
+opisuju dinamiku i intenzitet kretanja.~\cite{activrecog2014}
+
+\subsection{Feature engineering}
+
+Nakon segmentacije podataka u vremenske prozore, iz svakog prozora izračunate su značajke
+koje opisuju statistička i frekvencijska svojstva senzorskih signala. 
+Značajke su izračunate na temelju magnitude akcelerometra i žiroskopa kako bi se smanjio
+utjecaj orijentacije senzora i dobila robusnija reprezentacija pokreta.
+
+Magnituda akcelerometra i žiroskopa izračunate su prema izrazima:
+
+\[
+acc_{mag} = \sqrt{AccX^2 + AccY^2 + AccZ^2}
+\]
+
+\[
+gyro_{mag} = \sqrt{GyroX^2 + GyroY^2 + GyroZ^2}
+\]
+
+Za svaki vremenski prozor izračunate su sljedeće statističke značajke:
+
+\begin{itemize}
+\item \textbf{Srednja vrijednost (mean)} – prosječna vrijednost signala unutar prozora
+\item \textbf{Standardna devijacija (std)} – mjera raspršenosti vrijednosti signala
+\item \textbf{Varijanca (var)} – kvadrat standardne devijacije
+\item \textbf{RMS (root mean square)} – kvadratni korijen srednje vrijednosti kvadrata signala
+\item \textbf{Energy} – suma kvadrata vrijednosti signala unutar prozora, koja opisuje
+intenzitet kretanja
+\end{itemize}
+
+Osim osnovnih statističkih značajki, izračunate su i značajke koje opisuju dinamiku promjena signala:
+
+\begin{itemize}
+\item \textbf{Jerk} – promjena akceleracije kroz vrijeme, izračunata kao razlika između
+uzastopnih vrijednosti signala. Iz jerk signala korištena je standardna devijacija (jerk\_std) kao 
+značajka u modelu.
+\end{itemize}
+
+Za analizu frekvencijskih karakteristika signala korištena je metoda procjene spektralne
+gustoće snage (Power Spectral Density – PSD) primjenom Welchovog algoritma. Na temelju
+dobivenog spektra izračunate su sljedeće značajke:
+
+\begin{itemize}
+\item \textbf{Dominantna frekvencija} – frekvencija s najvećom energijom u spektru signala
+\item \textbf{Spektralna entropija} – mjera raspodjele energije kroz frekvencijski spektar
+koja opisuje složenost signala
+\end{itemize}
+
+Dodatno je izračunata i značajka:
+
+\begin{itemize}
+\item \textbf{Zero-crossing rate za GyroY} – broj promjena predznaka signala žiroskopa
+oko nulte vrijednosti, normaliziran duljinom prozora. Ova značajka opisuje frekvenciju
+oscilacija rotacijskog kretanja.
+\end{itemize}
+
+Sve izračunate značajke pohranjene su u tabličnom obliku, gdje svaki redak predstavlja
+jedan vremenski prozor, a stupci odgovaraju izračunatim značajkama. Dobiveni skup
+značajki korišten je kao ulaz za model strojnog učenja u sljedećoj fazi analize.
+
+\section{Model}
+
+Kao osnovni model za klasifikaciju aktivnosti korištena je logistička regresija.
+Logistička regresija često se koristi kao baseline model u problemima klasifikacije
+zbog jednostavne interpretacije, stabilnog ponašanja na manjim skupovima podataka
+i relativno brzog treniranja modela.
+
+Ulaz u model predstavlja skup statističkih i frekvencijskih značajki izračunatih
+za svaki vremenski prozor senzorskih podataka. U model su uključene sljedeće značajke:
+
+\begin{itemize}
+\item acc\_magnitude\_mean
+\item acc\_magnitude\_std
+\item acc\_magnitude\_var
+\item acc\_magnitude\_rms
+\item acc\_magnitude\_energy
+\item acc\_magnitude\_jerk\_std
+\item gyro\_magnitude\_mean
+\item gyro\_magnitude\_std
+\item gyro\_magnitude\_energy
+\item gyro\_magnitude\_spectral\_entropy
+\end{itemize}
+
+Budući da dataset ne sadrži stvarne oznake aktivnosti, korišten je pristup
+\textit{proxy labeling}. Oznake aktivnosti generirane su heuristički na temelju
+varijance magnitude akcelerometra. Prozori s varijancom većom od medijana
+označeni su kao kretanje (klasa 1), dok su ostali prozori označeni kao mirovanje
+(klasa 0).
+
+Podaci su podijeljeni na skup za treniranje i skup za testiranje u omjeru
+70\% : 30\%. 
+
+Za treniranje modela korištena je implementacija logističke regresije iz
+biblioteke \textit{scikit-learn}. Maksimalni broj iteracija optimizacijskog
+algoritma postavljen je na 1000 kako bi se osigurala konvergencija modela.
+
+\section{Rezultati}
+
+Performanse modela evaluirane su na testnom skupu podataka koji čini 30\%
+ukupnog skupa vremenskih prozora.
+
+Ukupna točnost modela iznosi:
+
+\begin{itemize}
+\item Accuracy = 0.954
+\end{itemize}
+
+\subsection{Confusion Matrix}
+
+\begin{verbatim}
+76 1
+6 70
+\end{verbatim}
+
+Matrica konfuzije pokazuje da model vrlo dobro prepoznaje obje klase,
+uz mali broj pogrešnih klasifikacija.
+
+\subsection{Classification Metrics}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Class & Precision & Recall & F1-score \\
+\midrule
+0 & 0.93 & 0.99 & 0.96 \\
+1 & 0.99 & 0.92 & 0.95 \\
+\bottomrule
+\end{tabular}
+\caption{Rezultati klasifikacije na skupu za testiranje}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/window_14B05B22F4B4_0_example.png}
+\caption{Primjer prvog vremenskog prozora senzora 14B05B22F4B4}
+\end{figure}
+
+Rezultati pokazuju da model postiže visoke vrijednosti preciznosti i odziva
+za obje klase, što ukazuje na dobro prepoznavanje razina aktivnosti.
+
+\section{Diskusija}
+
+Rezultati pokazuju da model logističke regresije može učinkovito razlikovati
+razine aktivnosti na temelju statističkih i frekvencijskih značajki senzorskih
+signala. 
+
+Dobiveni rezultati također pokazuju relativno uravnotežene vrijednosti
+preciznosti i odziva za obje klase, što ukazuje na stabilnu razdiobu između
+stanja mirovanja i kretanja.
+
+Unatoč dobrim rezultatima, analiza ima nekoliko važnih ograničenja:
+
+\begin{itemize}
+
+\item \textbf{Proxy oznake aktivnosti:} Dataset ne sadrži stvarne oznake
+ljudskih aktivnosti. Oznake su generirane heuristički na temelju varijance
+magnitude akcelerometra. Zbog toga dobivena točnost modela predstavlja
+sposobnost modela da reproducira definirano heurističko pravilo, a ne nužno
+stvarnu klasifikaciju fizičkih aktivnosti.
+
+\item \textbf{Nedostatak kliničkog konteksta:} Budući da podaci nisu
+označeni stvarnim aktivnostima pacijenata (npr. hodanje, sjedenje,
+ležanje), nije moguće provesti detaljniju analizu ponašanja pacijenata
+ili interpretirati rezultate u potpunom kliničkom kontekstu.
+
+\item \textbf{Utjecaj magnetometra u bolničkom okruženju:} Magnetometarski
+senzori mogu biti osjetljivi na elektromagnetske smetnje prisutne u
+bolničkim okruženjima (medicinska oprema, metalne konstrukcije),
+što može utjecati na kvalitetu mjerenja i stabilnost senzorskih signala.
+
+\end{itemize}
+
+Zbog navedenih ograničenja, dobivene rezultate treba promatrati kao
+inicijalnu analizu mogućnosti prepoznavanja aktivnosti iz senzorskih
+podataka, a ne kao konačan sustav za kliničku primjenu.
+
+\section{Zaključak}
+
+U ovom radu razvijen je cjeloviti pipeline za analizu senzorskih podataka
+prikupljenih u okviru HealthChain projekta. Proces je uključivao analizu
+kvalitete podataka, uklanjanje duplikata timestamp-ova, normalizaciju
+senzorskih mjerenja te segmentaciju vremenskih serija metodom kliznog
+prozora. Iz svakog vremenskog prozora izdvojene su statističke i
+frekvencijske značajke koje opisuju dinamiku i intenzitet kretanja.
+
+Na temelju dobivenih značajki treniran je model logističke regresije
+za klasifikaciju razine aktivnosti. Eksperimentalni rezultati pokazuju
+da model postiže visoku točnost klasifikacije (95.4\%) na testnom skupu
+podataka. Ipak, važno je naglasiti da su korištene proxy oznake aktivnosti,
+pa dobiveni rezultati predstavljaju inicijalnu procjenu performansi modela.
+
+Za daljnja istraživanja preporučuje se:
+
+\begin{itemize}
+\item prikupljanje \textit{ground-truth} oznaka aktivnosti radi pouzdanije evaluacije modela,
+\item proširenje klasifikacijskog problema na više razina aktivnosti
+(npr. ležanje, sjedenje, hodanje),
+\item analiza robusnosti modela na nove senzore i različite uvjete mjerenja,
+\item implementacija sustava za real-time obradu senzorskih podataka
+i kontinuirano praćenje aktivnosti pacijenata.
+\end{itemize}
+
+Razvoj takvih sustava može doprinijeti unapređenju digitalnog zdravstvenog
+monitoringa i omogućiti kontinuirano praćenje mobilnosti pacijenata u
+kliničkom okruženju.~\cite{Atalaa2021}
+
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

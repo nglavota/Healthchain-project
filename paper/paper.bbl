@@ -1,0 +1,50 @@
+\begin{thebibliography}{1}
+
+\bibitem{Atalaa2021}
+Basma~A. Atalaa, Ibrahim Ziedan, Ahmed Alenany, and Ahmed Helmi.
+\newblock Feature engineering for human activity recognition.
+\newblock {\em International Journal of Advanced Computer Science and
+  Applications}, 2021.
+\newblock Rad o metodama ekstrakcije i odabira značajki u prepoznavanju
+  ljudske aktivnosti (HAR).
+
+\bibitem{activrecog2014}
+Oresti Banos, Juan-Mnauel Galvez, Miguel Damas, Hector Pomares, and Ignacio
+  Rojas.
+\newblock Window size impact in human activity recognition.
+\newblock {\em Sensors}, 2014.
+\newblock Rad koji analizira utjecaj veličine prozora (window size) na
+  točnost prepoznavanja ljudskih aktivnosti temeljenih na IMU senzorima.
+
+\bibitem{feng2026imu}
+Mingfei Feng, Qiwei Zhang, and Hongbin Fang.
+\newblock A comprehensive imu dataset for evaluating sensor layouts in human
+  activity and intensity recognition.
+\newblock {\em Scientific Data}, 2026.
+\newblock Rad koji predstavlja sveobuhvatan IMU dataset za procjenu rasporeda
+  senzora u prepoznavanju ljudskih aktivnosti i intenziteta kretanja.
+
+\bibitem{healthchain2026}
+{Sparky Solution d.o.o.}
+\newblock Healthchain sensor data, 2026.
+\newblock IMU senzorski podaci prikupljeni u bolničkom okruženju.
+
+\bibitem{tahir2025har}
+Yara~M. Tahir and Ibrahim~I. Hamarash.
+\newblock Enhanced human activity recognition (har) with imu sensors in
+  smartphones: Insights from machine learning models.
+\newblock {\em Zanco Journal of Pure and Applied Sciences}, 2025.
+\newblock Rad o unaprijeđenoj ljudskoj aktivnosti (HAR) s IMU senzorima u
+  pametnim telefonima, u kontekstu strojnog učenja; pristupljeno putem
+  ResearchGate.
+
+\bibitem{tseng2023har}
+Yu-Hsuan Tseng and Chih-Yu Wen.
+\newblock Hybrid learning models for imu-based har with feature analysis and
+  data correction.
+\newblock {\em Sensors}, 2023.
+\newblock Rad o primjeni hibridnih metoda strojnog učenja na ljudsku aktivnost
+  temeljenoj na IMU senzorima, uključujući analizu značajki i korekciju
+  podataka.
+
+\end{thebibliography}

@@ -1,0 +1,10 @@
+column,n_invalid,pct_invalid
+AccX,2,0.0
+AccY,26,0.01
+AccZ,11,0.01
+GyroX,5505,3.0
+GyroY,2743,1.49
+GyroZ,3997,2.18
+MagnX,3558,1.94
+MagnY,10116,5.51
+MagnZ,25,0.01

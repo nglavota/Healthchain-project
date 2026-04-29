@@ -1,0 +1,15 @@
+column,dtype
+sensor_id,str
+datetime,datetime64[ns]
+date,str
+hour,int64
+timestamp_ms,int64
+AccX,float64
+AccY,float64
+AccZ,float64
+GyroX,float64
+GyroY,float64
+GyroZ,float64
+MagnX,float64
+MagnY,float64
+MagnZ,float64

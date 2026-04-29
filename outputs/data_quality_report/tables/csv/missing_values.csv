@@ -1,0 +1,15 @@
+column,n_missing
+sensor_id,0
+datetime,0
+date,0
+hour,0
+timestamp_ms,0
+AccX,0
+AccY,0
+AccZ,0
+GyroX,0
+GyroY,0
+GyroZ,0
+MagnX,0
+MagnY,0
+MagnZ,0
